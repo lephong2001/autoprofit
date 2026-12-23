@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="AutoProfit" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="icon" type="image/png" href="icon-192.png" />
+  <title>AutoProfit — Quản Lý Lợi Nhuận Mua Bán Xe Ô Tô Cũ</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar / Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/>
+            <circle cx="7" cy="17" r="2"/>
+            <path d="M9 17h6"/>
+            <circle cx="17" cy="17" r="2"/>
+          </svg>
+        </div>
+        <div>
+          <h1>AutoProfit</h1>
+          <p class="subtitle">Tính lợi nhuận &amp; chia lãi mua bán xe ô tô cũ</p>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Điều hướng chính">
+        <button class="nav-tab active" data-tab="cars">
+          <span>Danh sách xe</span>
+          <span class="badge" id="nav-car-count">0</span>
+        </button>
+        <button class="nav-tab" data-tab="reports">
+          <span>Tổng hợp Tháng / Quý / Năm</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn btn-secondary btn-sm" id="btn-cloud-sync" title="Đồng bộ GitHub giữa iPhone &amp; Máy tính">
+          Đồng bộ GitHub
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-export-csv" title="Xuất file Excel (CSV)">
+          Xuất CSV
+        </button>
+        <button class="btn btn-secondary btn-sm" id="btn-backup-menu" title="Sao lưu / Khôi phục JSON">
+          Sao lưu
+        </button>
+        <button class="btn btn-primary" id="btn-add-car">
+          + Thêm xe mới
+        </button>
+      </div>
+    </header>
+
+    <!-- Backup Dropdown / Bar -->
+    <div class="backup-bar hidden" id="backup-bar">
+      <div class="backup-bar-inner">
+        <span>Quản lý dữ liệu (lưu tự động trên trình duyệt):</span>
+        <div class="backup-actions">
+          <button class="btn btn-secondary btn-sm" id="btn-export-json">Tải file sao lưu (.json)</button>
+          <label class="btn btn-secondary btn-sm file-label">
+            Khôi phục từ (.json)
+            <input type="file" id="input-import-json" accept=".json" hidden />
+          </label>
+          <button class="btn btn-secondary btn-sm" id="btn-load-sample">Nạp dữ liệu mẫu</button>
+          <button class="btn btn-danger-outline btn-sm" id="btn-clear-all">Xóa tất cả</button>
+          <button class="btn btn-ghost btn-sm" id="btn-close-backup">Đóng</button>
+        </div>
+      </div>
+    </div>
+
+    <main class="main-content">
+      <!-- TAB 1: DANH SÁCH XE -->
+      <section id="tab-cars" class="tab-panel active">
+        <!-- KPI Overview Cards -->
+        <div class="kpi-grid" id="cars-kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Xe đang tồn kho</span>
+            <strong class="kpi-value" id="kpi-in-stock-count">0 xe</strong>
+            <span class="kpi-sub" id="kpi-in-stock-capital">Vốn tồn: 0 đ</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Xe đã bán</span>
+            <strong class="kpi-value" id="kpi-sold-count">0 xe</strong>
+            <span class="kpi-sub" id="kpi-sold-revenue">Doanh thu: 0 đ</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Tổng lợi nhuận chung</span>
+            <strong class="kpi-value" id="kpi-total-profit">0 đ</strong>
+            <span class="kpi-sub" id="kpi-total-cost">Tổng vốn đã bán: 0 đ</span>
+          </div>
+          <div class="kpi-card kpi-highlight">
+            <span class="kpi-label">Lãi thực nhận của bạn</span>
+            <strong class="kpi-value" id="kpi-my-profit">0 đ</strong>
+            <span class="kpi-sub" id="kpi-my-roi">ROI vốn của bạn: 0%</span>
+          </div>
+        </div>
+
+        <!-- Filter & Search Bar -->
+        <div class="toolbar">
+          <div class="search-box">
+            <input type="text" id="search-input" placeholder="Tìm tên xe, biển số, đối tác góp vốn..." />
+          </div>
+          <div class="filter-group">
+            <select id="filter-status" aria-label="Lọc theo trạng thái">
+              <option value="all">Tất cả trạng thái</option>
+              <option value="in_stock">Đang tồn kho (Chưa bán)</option>
+              <option value="sold">Đã bán</option>
+            </select>
+            <select id="filter-investment" aria-label="Lọc theo hình thức đầu tư">
+              <option value="all">Tất cả hình thức vốn</option>
+              <option value="full">Tự đầu tư 100%</option>
+              <option value="partial">Đầu tư 1 phần (Góp vốn)</option>
+            </select>
+            <select id="sort-by" aria-label="Sắp xếp">
+              <option value="date_desc">Mới nhất trước</option>
+              <option value="date_asc">Cũ nhất trước</option>
+              <option value="profit_desc">Lãi cao nhất</option>
+              <option value="my_profit_desc">Lãi của bạn cao nhất</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Car Table / List -->
+        <div class="card table-card">
+          <div class="table-responsive">
+            <table class="data-table" id="cars-table">
+              <thead>
+                <tr>
+                  <th>Xe / Biển số</th>
+                  <th>Trạng thái</th>
+                  <th class="num">Giá mua chủ</th>
+                  <th class="num">Tổng chi phí thêm</th>
+                  <th class="num">Tổng vốn xe</th>
+                  <th class="num">Giá bán</th>
+                  <th class="num">Tổng lãi xe</th>
+                  <th>Hình thức vốn</th>
+                  <th class="num">Lãi của bạn</th>
+                  <th class="actions-col">Thao tác</th>
+                </tr>
+              </thead>
+              <tbody id="cars-tbody">
+                <!-- Rendered by JS -->
+              </tbody>
+            </table>
+          </div>
+          <div class="empty-state hidden" id="cars-empty">
+            <p>Chưa có chiếc xe nào phù hợp.</p>
+            <button class="btn btn-primary" id="btn-empty-add">+ Thêm chiếc xe đầu tiên</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: TỔNG HỢP THÁNG / QUÝ / NĂM -->
+      <section id="tab-reports" class="tab-panel">
+        <div class="report-controls card">
+          <div class="period-tabs" role="tablist">
+            <button class="period-btn active" data-period="month">Theo Tháng</button>
+            <button class="period-btn" data-period="quarter">Theo Quý</button>
+            <button class="period-btn" data-period="year">Theo Năm</button>
+            <button class="period-btn" data-period="all">Tất cả thời gian</button>
+          </div>
+          <div class="period-filters">
+            <label for="report-year-select">Năm:</label>
+            <select id="report-year-select"></select>
+            <span class="period-note">Tính trên các xe <strong>Đã bán</strong> theo ngày bán</span>
+          </div>
+        </div>
+
+        <!-- Report Summary KPIs -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Số xe đã bán (<span id="rep-period-label">Năm</span>)</span>
+            <strong class="kpi-value" id="rep-sold-count">0 xe</strong>
+            <span class="kpi-sub" id="rep-avg-profit">Lãi TB/xe: 0 đ</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Tổng doanh thu</span>
+            <strong class="kpi-value" id="rep-revenue">0 đ</strong>
+            <span class="kpi-sub" id="rep-total-cost">Tổng vốn xe: 0 đ</span>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Tổng lợi nhuận chung</span>
+            <strong class="kpi-value" id="rep-total-profit">0 đ</strong>
+            <span class="kpi-sub" id="rep-partner-profit">Phần đối tác: 0 đ</span>
+          </div>
+          <div class="kpi-card kpi-highlight">
+            <span class="kpi-label">Lợi nhuận của bạn</span>
+            <strong class="kpi-value" id="rep-my-profit">0 đ</strong>
+            <span class="kpi-sub" id="rep-my-roi">ROI trên vốn của bạn: 0%</span>
+          </div>
+        </div>
+
+        <!-- Chart + Cost Breakdown -->
+        <div class="report-visuals">
+          <div class="card chart-card">
+            <div class="card-header">
+              <h3>Biểu đồ Doanh thu &amp; Lợi nhuận của bạn</h3>
+              <div class="chart-legend">
+                <span class="legend-item"><i class="dot dot-revenue"></i>Doanh thu</span>
+                <span class="legend-item"><i class="dot dot-profit"></i>Tổng lãi xe</span>
+                <span class="legend-item"><i class="dot dot-myprofit"></i>Lãi của bạn</span>
+              </div>
+            </div>
+            <div class="chart-container" id="report-chart"></div>
+          </div>
+
+          <div class="card breakdown-card">
+            <div class="card-header">
+              <h3>Cơ cấu chi phí (xe đã bán)</h3>
+            </div>
+            <div class="breakdown-list" id="cost-breakdown-list">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+        </div>
+
+        <!-- Period Breakdown Table -->
+        <div class="card table-card">
+          <div class="card-header">
+            <h3 id="rep-table-title">Chi tiết theo từng tháng</h3>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Kỳ</th>
+                  <th class="num">Số xe bán</th>
+                  <th class="num">Doanh thu</th>
+                  <th class="num">Tổng vốn xe</th>
+                  <th class="num">Tổng lãi xe</th>
+                  <th class="num">Vốn bạn góp</th>
+                  <th class="num">Lãi của bạn</th>
+                  <th class="num">Lãi đối tác</th>
+                  <th class="num">ROI của bạn</th>
+                </tr>
+              </thead>
+              <tbody id="reports-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Drilldown cars in selected period -->
+        <div class="card table-card hidden" id="period-drilldown-card">
+          <div class="card-header">
+            <h3 id="drilldown-title">Danh sách xe trong kỳ</h3>
+            <button class="btn btn-ghost btn-sm" id="btn-close-drilldown">Đóng</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Ngày bán</th>
+                  <th>Xe / Biển số</th>
+                  <th class="num">Tổng vốn</th>
+                  <th class="num">Giá bán</th>
+                  <th class="num">Tổng lãi</th>
+                  <th>Tỷ lệ của bạn</th>
+                  <th class="num">Lãi của bạn</th>
+                </tr>
+              </thead>
+              <tbody id="drilldown-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: THÊM / SỬA XE -->
+  <div class="modal-overlay hidden" id="car-modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 id="modal-title">Thêm xe mới</h2>
+        <button class="btn-icon" id="btn-close-modal" aria-label="Đóng">&times;</button>
+      </div>
+
+      <form id="car-form" class="modal-body">
+        <input type="hidden" id="car-id" />
+
+        <!-- Section 1: Thông tin xe -->
+        <div class="form-section">
+          <h3>1. Thông tin xe</h3>
+          <div class="form-grid">
+            <div class="form-group span-2">
+              <label for="car-name">Tên xe / Đời xe <span class="req">*</span></label>
+              <input type="text" id="car-name" required placeholder="VD: Mazda 3 1.5 Luxury 2020" />
+            </div>
+            <div class="form-group">
+              <label for="car-plate">Biển số</label>
+              <input type="text" id="car-plate" placeholder="VD: 30G-123.45" />
+            </div>
+            <div class="form-group">
+              <label for="car-buy-date">Ngày mua <span class="req">*</span></label>
+              <input type="date" id="car-buy-date" required />
+            </div>
+            <div class="form-group">
+              <label for="car-status">Trạng thái</label>
+              <select id="car-status">
+                <option value="in_stock">Đang tồn kho (Chưa bán)</option>
+                <option value="sold">Đã bán</option>
+              </select>
+            </div>
+            <div class="form-group" id="sell-date-group">
+              <label for="car-sell-date">Ngày bán</label>
+              <input type="date" id="car-sell-date" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Section 2: Chi phí đầu vào -->
+        <div class="form-section">
+          <h3>2. Giá mua &amp; Các khoản chi phí</h3>
+          <!-- 2.1 Chi phí đầu vào -->
+          <h4 class="sub-section-title">2.1 Chi phí đầu vào</h4>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="cost-purchase">Giá mua tại chủ (VNĐ) <span class="req">*</span></label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-purchase" value="0" required />
+              <span class="money-hint" data-for="cost-purchase"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-broker">Hoa tiêu / Môi giới (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-broker" value="0" />
+              <span class="money-hint" data-for="cost-broker"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-trip">Chi phí đi mua (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-trip" value="0" />
+              <span class="money-hint" data-for="cost-trip"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-spa">Chi phí Spa / Sửa chữa (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-spa" value="0" />
+              <span class="money-hint" data-for="cost-spa"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-doc">Chi phí rút hồ sơ (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-doc" value="0" />
+              <span class="money-hint" data-for="cost-doc"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-notary">Chi phí công chứng (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-notary" value="0" />
+              <span class="money-hint" data-for="cost-notary"></span>
+            </div>
+          </div>
+
+          <!-- Custom Input Expenses -->
+          <div class="custom-expenses-box">
+            <div class="custom-expenses-header">
+              <span>Chi phí đầu vào phát sinh khác (thay lốp, bãi đỗ, dọn thêm...)</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-expense">+ Thêm khoản chi</button>
+            </div>
+            <div id="custom-expenses-list"></div>
+          </div>
+
+          <!-- 2.2 Chi phí bán -->
+          <h4 class="sub-section-title" style="margin-top: 18px;">2.2 Chi phí bán</h4>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="cost-sell-staff">Chi phí lương nhân viên (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-sell-staff" value="0" />
+              <span class="money-hint" data-for="cost-sell-staff"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-sell-delivery">Chi phí giao xe (nếu có) (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-sell-delivery" value="0" />
+              <span class="money-hint" data-for="cost-sell-delivery"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-sell-gift">Chi phí quà / ra lộc (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-sell-gift" value="0" />
+              <span class="money-hint" data-for="cost-sell-gift"></span>
+            </div>
+            <div class="form-group">
+              <label for="cost-sell-broker">Chi phí hoa tiêu bán (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="cost-sell-broker" value="0" />
+              <span class="money-hint" data-for="cost-sell-broker"></span>
+            </div>
+          </div>
+
+          <!-- Custom Selling Expenses -->
+          <div class="custom-expenses-box">
+            <div class="custom-expenses-header">
+              <span>Chi phí bán phát sinh khác</span>
+              <button type="button" class="btn btn-secondary btn-sm" id="btn-add-sell-expense">+ Thêm khoản chi</button>
+            </div>
+            <div id="custom-sell-expenses-list"></div>
+          </div>
+        </div>
+
+        <!-- Section 3: Giá bán & Đầu tư 1 phần (Chia lãi) -->
+        <div class="form-section">
+          <h3>3. Giá bán &amp; Đầu tư góp vốn (Chia lãi)</h3>
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="car-selling-price">Giá bán xe (VNĐ)</label>
+              <input type="text" inputmode="numeric" class="money-input" id="car-selling-price" value="0" />
+              <span class="money-hint" data-for="car-selling-price"></span>
+            </div>
+            <div class="form-group">
+              <label for="inv-mode">Hình thức đầu tư</label>
+              <select id="inv-mode">
+                <option value="full">Tự đầu tư 100% (Hưởng trọn lãi)</option>
+                <option value="partial">Đầu tư 1 phần (Góp vốn &amp; Chia lãi)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Partial Investment Details -->
+          <div class="partial-box hidden" id="partial-box">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="inv-input-type">Cách nhập vốn góp của bạn</label>
+                <select id="inv-input-type">
+                  <option value="percent">Nhập theo tỷ lệ % vốn góp</option>
+                  <option value="amount">Nhập theo số tiền bạn góp (VNĐ)</option>
+                </select>
+              </div>
+              <div class="form-group" id="inv-percent-group">
+                <label for="inv-capital-percent">Tỷ lệ vốn bạn góp (%)</label>
+                <input type="number" id="inv-capital-percent" min="0" max="100" step="0.1" value="50" />
+              </div>
+              <div class="form-group hidden" id="inv-amount-group">
+                <label for="inv-capital-amount">Số tiền bạn góp (VNĐ)</label>
+                <input type="text" inputmode="numeric" class="money-input" id="inv-capital-amount" value="0" />
+                <span class="money-hint" data-for="inv-capital-amount"></span>
+              </div>
+            </div>
+
+            <div class="custom-split-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="inv-custom-split" />
+                <span>Tỷ lệ chia lãi khác với tỷ lệ góp vốn (thỏa thuận riêng)</span>
+              </label>
+              <div class="form-group inline-split hidden" id="inv-profit-percent-group">
+                <label for="inv-profit-percent">Tỷ lệ lãi bạn hưởng (%):</label>
+                <input type="number" id="inv-profit-percent" min="0" max="100" step="0.1" value="50" />
+              </div>
+            </div>
+
+            <!-- Multi-partner list -->
+            <div class="partners-box">
+              <div class="partners-header">
+                <span>Đối tác góp vốn cùng xe</span>
+                <div class="partners-header-actions">
+                  <span class="partners-pct-badge" id="partners-pct-summary">Tổng vốn: 100%</span>
+                  <button type="button" class="btn btn-secondary btn-sm" id="btn-add-partner">+ Thêm đối tác</button>
+                </div>
+              </div>
+              <div id="partners-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Calculation Preview -->
+        <div class="calc-preview" id="modal-calc-preview">
+          <div class="preview-item">
+            <span>Tổng vốn xe</span>
+            <strong id="prev-total-cost">0 đ</strong>
+          </div>
+          <div class="preview-item">
+            <span>Tổng lãi xe</span>
+            <strong id="prev-total-profit">0 đ</strong>
+          </div>
+          <div class="preview-item">
+            <span>Vốn của bạn (<span id="prev-my-cap-pct">100%</span>)</span>
+            <strong id="prev-my-capital">0 đ</strong>
+          </div>
+          <div class="preview-item highlight">
+            <span>Lãi của bạn (<span id="prev-my-prof-pct">100%</span>)</span>
+            <strong id="prev-my-profit">0 đ</strong>
+          </div>
+          <div class="preview-item">
+            <span>Lãi đối tác</span>
+            <strong id="prev-partner-profit">0 đ</strong>
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="car-notes">Ghi chú</label>
+          <textarea id="car-notes" rows="2" placeholder="VD: Xe 1 chủ từ đầu, khách cọc 20tr..."></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-modal">Hủy</button>
+          <button type="submit" class="btn btn-primary">Lưu thông tin xe</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CHỐT BÁN NHANH -->
+  <div class="modal-overlay hidden" id="quick-sell-modal" role="dialog" aria-modal="true" aria-labelledby="qs-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="qs-title">Chốt bán xe</h2>
+        <button class="btn-icon" id="btn-close-qs">&times;</button>
+      </div>
+      <form id="quick-sell-form" class="modal-body">
+        <input type="hidden" id="qs-car-id" />
+        <p class="qs-car-label" id="qs-car-name"></p>
+        <div class="qs-summary">
+          <div>Tổng vốn xe: <strong id="qs-total-cost">0 đ</strong></div>
+          <div id="qs-share-info"></div>
+        </div>
+        <div class="form-group">
+          <label for="qs-price">Giá bán thực tế (VNĐ) <span class="req">*</span></label>
+          <input type="text" inputmode="numeric" class="money-input" id="qs-price" required />
+          <span class="money-hint" data-for="qs-price"></span>
+        </div>
+        <div class="form-group" style="margin-top: 12px;">
+          <label for="qs-date">Ngày bán <span class="req">*</span></label>
+          <input type="date" id="qs-date" required />
+        </div>
+        <div class="calc-preview qs-preview">
+          <div class="preview-item">
+            <span>Tổng lãi xe</span>
+            <strong id="qs-total-profit">0 đ</strong>
+          </div>
+          <div class="preview-item highlight">
+            <span>Lãi phần của bạn</span>
+            <strong id="qs-my-profit">0 đ</strong>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-qs">Hủy</button>
+          <button type="submit" class="btn btn-primary">Xác nhận đã bán</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PHIẾU CHI PHÍ & XUẤT ẢNH / PDF -->
+  <div class="modal-overlay hidden" id="receipt-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="receipt-modal-title">Phiếu chi phí &amp; Quyết toán xe</h2>
+        <button class="btn-icon" id="btn-close-receipt" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="receipt-toolbar">
+          <label class="checkbox-label" style="color: var(--text);">
+            <input type="checkbox" id="receipt-hide-profit" />
+            <span>Chỉ xuất chi phí (ẩn giá bán &amp; lợi nhuận)</span>
+          </label>
+        </div>
+
+        <div id="receipt-preview-card" class="receipt-card">
+          <!-- Rendered by JS -->
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-receipt">Đóng</button>
+          <button type="button" class="btn btn-secondary" id="btn-export-pdf">Xuất PDF / In</button>
+          <button type="button" class="btn btn-primary" id="btn-export-png">Tải ảnh (.PNG)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ĐỒNG BỘ GITHUB GIST -->
+  <div class="modal-overlay hidden" id="cloud-modal" role="dialog" aria-modal="true" aria-labelledby="cloud-modal-title">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h2 id="cloud-modal-title">Đồng bộ GitHub (iPhone &amp; Máy tính)</h2>
+        <button class="btn-icon" id="btn-close-cloud" aria-label="Đóng">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="qs-summary" style="font-size:12px;line-height:1.5;">
+          <strong>Cách kết nối 1 lần:</strong>
+          <div>1. Vào GitHub → <em>Settings → Developer settings → Personal access tokens (Tokens classic)</em> → tạo Token chỉ cần tích quyền <strong>gist</strong>.</div>
+          <div>2. Trên máy tính: dán Token vào ô dưới, để trống Gist ID rồi bấm <strong>Tạo Gist mới &amp; Lưu</strong>.</div>
+          <div>3. Trên iPhone: mở link GitHub Pages, nhập cùng <strong>Token</strong> và <strong>Gist ID</strong> đó rồi bấm <strong>Lưu &amp; Tải về</strong>.</div>
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="gh-token">GitHub Personal Access Token <span class="req">*</span></label>
+          <input type="password" id="gh-token" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+        </div>
+
+        <div class="form-group" style="margin-bottom:12px;">
+          <label for="gh-gist-id">Private Gist ID (để trống nếu tạo mới lần đầu)</label>
+          <input type="text" id="gh-gist-id" placeholder="VD: a1b2c3d4e5f67890..." autocomplete="off" />
+        </div>
+
+        <div id="gh-status-msg" class="money-hint" style="text-align:left;min-height:18px;margin-bottom:8px;"></div>
+
+        <div class="cloud-actions-grid">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-gh-save-pull">Lưu &amp; Tải từ GitHub</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-gh-create-push">Tạo Gist mới / Đẩy lên</button>
+          <button type="button" class="btn btn-danger-outline btn-sm" id="btn-gh-disconnect">Ngắt kết nối</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
